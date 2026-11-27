@@ -7,7 +7,11 @@ import {
   UserRecord,
 } from './Authorization'
 import { Device } from './Device'
-import { Plan, PlanName } from './Plan'
+import { applyPrivatePlan } from './Plan'
+import {
+  TOKEN_TTL_DAYS,
+  TOKEN_TTL_RENEW_BELOW_DAYS,
+} from './privateConfig'
 
 AWS.config.update({ region: process.env.VSH_IOT_REGION })
 
@@ -15,14 +19,9 @@ export const docClient = new AWS.DynamoDB.DocumentClient({
   apiVersion: '2012-08-10',
 })
 
-// The VSH table has TTL enabled on 'deleteAtUnixTime' (see cloudFormation-eu-west-1.yml).
-// Only TOKEN records carry that attribute, which is why an expired TOKEN record leaves
-// the user's THING#/DEVICE# records behind.
-const TOKEN_TTL_DAYS = 60
-
-// Renew the TTL once it has decayed below this, so that a read only triggers a write
-// every ~15 days per user instead of on every single request.
-const TOKEN_TTL_RENEW_BELOW_DAYS = 45
+// The VSH table has TTL enabled on 'deleteAtUnixTime' (see cloudFormation-*.yml).
+// Only TOKEN records carry that attribute. In private mode the TTL is 10 years and
+// is renewed only after ~650 days, so normal household use never expires a record.
 
 export function upsertTokens(
   { userId, accessToken, refreshToken, email, skillRegion }: UserRecord,
@@ -270,12 +269,9 @@ export async function getUserRecord(
 
   data.isBlocked = !data.isBlocked ? false : true
 
-  data.plan = data.plan ?? PlanName.FREE
-
-  if (!data.allowedDeviceCount) {
-    const plan = new Plan(data.plan as PlanName)
-    data.allowedDeviceCount = plan.allowedDeviceCount
-  }
+  // Ignora plano e teto legados vindos do DynamoDB; a política privada é a fonte
+  // da verdade. O kill-switch isBlocked permanece intacto.
+  applyPrivatePlan(data)
 
   return data
 }
