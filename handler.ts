@@ -18,12 +18,7 @@ import {
 import handleDiscover from './handlers/discover'
 import handleAcceptGrant from './handlers/acceptGrant'
 import { handleDirective, handleReportState } from './handlers/updateState'
-import {
-  deleteDevice,
-  getDeviceCountOfUser,
-  getUserRecord,
-  upsertDevice,
-} from './db'
+import { deleteDevice, getUserRecord, upsertDevice } from './db'
 import { Device } from './Device'
 import { publish } from './mqtt'
 import { isAllowedClientVersion, isFeatureSupportedByClient } from './version'
@@ -444,21 +439,12 @@ async function handleRequestConfig({
       return false
     }
 
-    // calculate count of devices connected via _other_ thingIDs
-    const deviceCountOfOtherThings = await getDeviceCountOfUser({
-      userId,
-      excludeThingId: thingId,
-    })
-
-    const allowedDeviceCountForThisThing =
-      allowedDeviceCount - deviceCountOfOtherThings < 0
-        ? 0
-        : allowedDeviceCount - deviceCountOfOtherThings
-
+    // No fork privado cada thing recebe o teto cheio: não há rateio entre
+    // thingIds. O cálculo legado de "devices de outros things" foi removido.
     const payload = {
       operation: 'overrideConfig',
       userIdToken: makeUserIdToken({ thingId, userId }),
-      allowedDeviceCount: allowedDeviceCountForThisThing,
+      allowedDeviceCount,
       plan,
     }
 
