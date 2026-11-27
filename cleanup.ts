@@ -1,6 +1,7 @@
 import AWS = require('aws-sdk')
 import { getDevicesOfThing, getUserRecord, postponeTokenDeletion } from './db'
 import { handleBackchannelBulkUndiscover } from './handler'
+import { IS_PRIVATE, TOKEN_TTL_DAYS } from './privateConfig'
 
 AWS.config.update({ region: process.env.VSH_IOT_REGION })
 
@@ -154,7 +155,7 @@ async function totallyCleanUpThing(thingName) {
   //exactly for the accounts that needed it most.
   const account = await getUserRecord(userId, false)
   if (account.plan === 'pro') {
-    await postponeTokenDeletion(userId, 60)
+    await postponeTokenDeletion(userId, TOKEN_TTL_DAYS)
 
     throw new Error(
       `skipping PRO plan customer ${userId}, thingId ${thingName}`
@@ -195,6 +196,11 @@ async function totallyCleanUpThing(thingName) {
 }
 
 export const cleanup = async function (event, context) {
+  if (IS_PRIVATE) {
+    console.log('private mode: skipping stale thing cleanup')
+    return { thingsDeleted: [], thingsNotDeleted: [] }
+  }
+
   const staleThings = await getStaleThings()
   const thingsDeleted = []
   const thingsNotDeleted = []
