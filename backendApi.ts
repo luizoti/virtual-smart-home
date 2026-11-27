@@ -24,7 +24,7 @@ import {
   isFeatureSupportedByClient,
   isLatestClientVersion,
 } from './version'
-import { Plan, PlanName } from './Plan'
+import { IS_PRIVATE, PRIVATE_DEVICE_LIMIT } from './privateConfig'
 import {
   handlePaddleSubscriptionActivated,
   handlePaddleSubscriptionCanceled,
@@ -36,13 +36,19 @@ import {
   handleStripeInvoicePaymentSucceeded,
 } from './subscription'
 
-const stripe = new Stripe(process.env.STRIPE_API_KEY, {
-  apiVersion: '2023-08-16',
-})
+// Em modo privado os clientes de pagamento não são instanciados: isso evita
+// exigir chaves Stripe/Paddle apenas para iniciar a Lambda.
+const stripe = IS_PRIVATE
+  ? null
+  : new Stripe(process.env.STRIPE_API_KEY, {
+      apiVersion: '2023-08-16',
+    })
 
-const paddle = new Paddle(process.env.PADDLE_API_KEY, {
-  environment: isProd() ? Environment.production : Environment.sandbox,
-})
+const paddle = IS_PRIVATE
+  ? null
+  : new Paddle(process.env.PADDLE_API_KEY, {
+      environment: isProd() ? Environment.production : Environment.sandbox,
+    })
 
 interface AuthenticatedRequest extends express.Request {
   userId: string
@@ -166,7 +172,32 @@ async function addThingToThingGroup(
 
 const app = express()
 
-app.post('/stripe_webhook', async function (req, res) {
+// Rotas de pagamento continuam declaradas apenas por compatibilidade, mas no
+// fork privado respondem sem efeito. Os eventos HTTP correspondentes também foram
+// removidos do serverless.yml.
+const privateModeGuard = (
+  _req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) => {
+  if (IS_PRIVATE) {
+    return res.status(404).send({ error: 'not available in private mode' })
+  }
+  next()
+}
+
+const privateModeWebhookGuard = (
+  _req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) => {
+  if (IS_PRIVATE) {
+    return res.send('ignored in private mode')
+  }
+  next()
+}
+
+app.post('/stripe_webhook', privateModeWebhookGuard, async function (req, res) {
   const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET
   const sig = req.headers['stripe-signature']
 
@@ -221,7 +252,7 @@ app.post('/stripe_webhook', async function (req, res) {
   }
 })
 
-app.post('/paddle_webhook', async function (req, res) {
+app.post('/paddle_webhook', privateModeWebhookGuard, async function (req, res) {
   const signature = (req.headers['paddle-signature'] as string) || ''
   // req.body should be of type `buffer`, convert to string before passing it to `unmarshal`.
   // If express returned a JSON, remove any other middleware that might have processed raw request to object
@@ -367,13 +398,12 @@ app.get('/check_version', async function (req, res) {
     ? ''
     : 'Please update to the latest version of VSH!'
 
-  const freePlan = new Plan(PlanName.FREE)
-
   const response = {
     isAllowedVersion,
     isLatestVersion,
     updateHint,
-    allowedDeviceCount: freePlan.allowedDeviceCount, //deprecated as of v2.8.0. Leave here for backwards compatibility
+    //deprecated as of v2.8.0. Leave here for backwards compatibility
+    allowedDeviceCount: IS_PRIVATE ? PRIVATE_DEVICE_LIMIT : 7,
   }
 
   log.debug('RESPONSE: %j', response)
@@ -456,50 +486,52 @@ app.get('/plan', needsAuth, async function (req: AuthenticatedRequest, res) {
         process.env.HASH_SECRET,
         { expiresIn: '30m' }
       ),
-      availablePlans: [
-        {
-          name: 'VSH Pro',
-          features: [
-            'control up to 200 virtual devices',
-            'device status retrievable by Alexa',
-            'cancellable at any time',
-          ],
-          priceTags: [
+      availablePlans: IS_PRIVATE
+        ? []
+        : [
             {
-              name: 'vsh-pro-yearly',
-              tag: '14 EUR per year',
-              checkoutToken: jwt.sign(
+              name: 'VSH Pro',
+              features: [
+                'control up to 200 virtual devices',
+                'device status retrievable by Alexa',
+                'cancellable at any time',
+              ],
+              priceTags: [
                 {
-                  aud: 'checkout',
-                  sub: req.userId,
-                  productName: 'VSH PRO - Yearly',
-                  priceId: isProd()
-                    ? 'pri_01jtxvka1st9m2m6bns9cha8hp'
-                    : 'pri_01jtwt97ekjxb7xn6q1a9p8g5g',
+                  name: 'vsh-pro-yearly',
+                  tag: '14 EUR per year',
+                  checkoutToken: jwt.sign(
+                    {
+                      aud: 'checkout',
+                      sub: req.userId,
+                      productName: 'VSH PRO - Yearly',
+                      priceId: isProd()
+                        ? 'pri_01jtxvka1st9m2m6bns9cha8hp'
+                        : 'pri_01jtwt97ekjxb7xn6q1a9p8g5g',
+                    },
+                    process.env.HASH_SECRET,
+                    { expiresIn: '30m' }
+                  ),
                 },
-                process.env.HASH_SECRET,
-                { expiresIn: '30m' }
-              ),
-            },
-            {
-              name: 'vsh-pro-monthly',
-              tag: '1.79 EUR per month',
-              checkoutToken: jwt.sign(
                 {
-                  aud: 'checkout',
-                  sub: req.userId,
-                  productName: 'VSH PRO - Monthly',
-                  priceId: isProd()
-                    ? 'pri_01jtxvmaxj28qyjwyfbz6qrby4'
-                    : 'pri_01jtwt8adq0rh6t605dc4b4avn',
+                  name: 'vsh-pro-monthly',
+                  tag: '1.79 EUR per month',
+                  checkoutToken: jwt.sign(
+                    {
+                      aud: 'checkout',
+                      sub: req.userId,
+                      productName: 'VSH PRO - Monthly',
+                      priceId: isProd()
+                        ? 'pri_01jtxvmaxj28qyjwyfbz6qrby4'
+                        : 'pri_01jtwt8adq0rh6t605dc4b4avn',
+                    },
+                    process.env.HASH_SECRET,
+                    { expiresIn: '30m' }
+                  ),
                 },
-                process.env.HASH_SECRET,
-                { expiresIn: '30m' }
-              ),
+              ],
             },
           ],
-        },
-      ],
     })
   } catch (e) {
     log.error('FETCHING PLAN INFO FAILED: %s', e.message)
@@ -509,6 +541,7 @@ app.get('/plan', needsAuth, async function (req: AuthenticatedRequest, res) {
 
 app.get(
   '/checkout',
+  privateModeGuard,
   needsTokenForAudience('checkout'),
   async function (req: AuthenticatedRequest, res) {
     // redirect to the checkout page that uses Paddle Billing
@@ -558,6 +591,7 @@ app.get(
 
 app.get(
   '/subscription',
+  privateModeGuard,
   needsTokenForAudience('subscription'),
   async function (req: AuthenticatedRequest, res) {
     const { stripeCustomerId, paddleCustomerId } = await getUserRecord(
