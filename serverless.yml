@@ -9,21 +9,21 @@ plugins:
 provider:
   name: aws
   runtime: nodejs24.x
-  region: eu-west-1 #eu-west-1, us-east-1, us-west-2
+  region: us-east-1 #pt-BR
   stage: dev
   memorySize: 260
-  logRetentionInDays: 3
+  logRetentionInDays: 30
 
   environment:
     IS_PROD: ${env:IS_PROD}
-    VSH_IOT_REGION: 'eu-west-1'
+    VSH_IOT_REGION: 'us-east-1'
     VSH_IOT_ENDPOINT: ${env:IOT_ENDPOINT}
     ALEXA_CLIENT_ID: ${env:ALEXA_CLIENT_ID}
     ALEXA_CLIENT_SECRET: ${env:ALEXA_CLIENT_SECRET}
     HASH_SECRET: ${env:HASH_SECRET}
     MOMENTO_TOKEN: ${env:MOMENTO_TOKEN}
     LOG_LEVEL: ${env:LOG_LEVEL}
-    VSH_LATEST_CLIENT_VERSION: '4.1.10'
+    VSH_LATEST_CLIENT_VERSION: '4.5.1'
     LOG_INSPECT_DEPTH: 8
 
   iam:
@@ -105,10 +105,6 @@ functions:
     environment:
       VSH_IOT_POLICY:
         Ref: 'vshClientPolicy2'
-      STRIPE_API_KEY: ${env:STRIPE_API_KEY}
-      STRIPE_WEBHOOK_SECRET: ${env:STRIPE_WEBHOOK_SECRET}
-      PADDLE_API_KEY: ${env:PADDLE_API_KEY}
-      PADDLE_WEBHOOK_SECRET: ${env:PADDLE_WEBHOOK_SECRET}
     events:
       - http:
           path: provision
@@ -130,26 +126,6 @@ functions:
           path: plan
           method: get
           cors: true
-      - http:
-          path: checkout
-          method: get
-          cors: false
-      - http:
-          path: subscription
-          method: get
-          cors: false
-      - http:
-          path: stripe_redirect
-          method: get
-          cors: false
-      - http:
-          path: stripe_webhook
-          method: post
-          cors: false
-      - http:
-          path: paddle_webhook
-          method: post
-          cors: false
 
   admin:
     regions:
