@@ -10,6 +10,7 @@ jspm_packages
 # Webpack directories
 .webpack
 dist
+.test-build
 
 .DS_Store
 

@@ -5,7 +5,7 @@
   "main": "handler.js",
   "scripts": {
     "build": "webpack",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "tsc -p tsconfig.test.json && node --test .test-build/test/unit/*.js"
   },
   "engines": {
     "node": ">=24.22.1",
