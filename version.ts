@@ -1,4 +1,9 @@
 import * as semver from 'semver'
+import {
+  LATEST_CLIENT_VERSION,
+  MIN_ALLOWED_CLIENT_VERSION,
+  normalizeClientVersion,
+} from './privateConfig'
 
 const features = {
   reportState: '>=2.2.0',
@@ -6,15 +11,18 @@ const features = {
   msgRateLimiter: '>=2.12.0',
 }
 
-export function isAllowedClientVersion(clientVersion: string): boolean {
-  return semver.satisfies(clientVersion, '>=2.13.1') //v2.13.1 was released 2021-10-19
+function satisfies(clientVersion: string, range: string): boolean {
+  // Normalização central: cobre handler.ts, handlers/updateState.ts e
+  // backendApi.ts sem liberar versões antigas reais.
+  return semver.satisfies(normalizeClientVersion(clientVersion), range)
 }
 
-export function isLatestClientVersion(clientVersion: string): boolean {
-  return semver.satisfies(
-    clientVersion,
-    `>=${process.env.VSH_LATEST_CLIENT_VERSION}`
-  )
+export function isAllowedClientVersion(clientVersion: string): boolean {
+  return satisfies(clientVersion, `>=${MIN_ALLOWED_CLIENT_VERSION}`)
+}
+
+export function isLatestClientVersion(_clientVersion: string): boolean {
+  return satisfies(_clientVersion, `>=${LATEST_CLIENT_VERSION}`)
 }
 
 export function isFeatureSupportedByClient(
@@ -25,5 +33,5 @@ export function isFeatureSupportedByClient(
     return false
   }
 
-  return semver.satisfies(clientVersion, features[feature])
+  return satisfies(clientVersion, features[feature])
 }
