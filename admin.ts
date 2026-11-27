@@ -7,6 +7,7 @@ import { proactivelyRediscoverAllDevices } from './helper'
 import { publish } from './mqtt'
 import { switchToPlan } from './subscription'
 import { PlanName } from './Plan'
+import { IS_PRIVATE } from './privateConfig'
 
 logger()
 
@@ -366,6 +367,12 @@ app.post('/user/:userId/restartThings', async function (req, res) {
 })
 
 app.post('/user/:userId/switchToPlan/:planName', async function (req, res) {
+  if (IS_PRIVATE) {
+    return res
+      .status(403)
+      .send({ error: 'plan changes are disabled in private mode' })
+  }
+
   await switchToPlan(req.params.userId, req.params.planName as PlanName)
   res.send({ result: 'ok' })
 })

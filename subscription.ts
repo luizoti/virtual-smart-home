@@ -14,20 +14,35 @@ import {
   TransactionCompletedEvent,
 } from '@paddle/paddle-node-sdk'
 import { ok } from 'node:assert/strict'
+import { IS_PRIVATE } from './privateConfig'
 
-const stripe = new Stripe(process.env.STRIPE_API_KEY, {
-  apiVersion: '2023-08-16',
-})
+// Em modo privado não há assinatura: não inicializa clients de pagamento.
+const stripe = IS_PRIVATE
+  ? null
+  : new Stripe(process.env.STRIPE_API_KEY, {
+      apiVersion: '2023-08-16',
+    })
 
-const paddle = new Paddle(process.env.PADDLE_API_KEY, {
-  environment: isProd() ? Environment.production : Environment.sandbox,
-})
+const paddle = IS_PRIVATE
+  ? null
+  : new Paddle(process.env.PADDLE_API_KEY, {
+      environment: isProd() ? Environment.production : Environment.sandbox,
+    })
 
 export async function switchToPlan(
   userId: string,
   plan: PlanName,
   paymentProviderInfo?: { fieldName: string; paymentProviderCustomerId: string }
 ) {
+  if (IS_PRIVATE) {
+    log.info(
+      'switchToPlan ignored in private mode for user [%s] (requested [%s])',
+      userId,
+      plan
+    )
+    return
+  }
+
   const userRec = {
     userId,
     plan,
