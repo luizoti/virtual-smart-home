@@ -5,6 +5,7 @@
   "main": "handler.js",
   "scripts": {
     "build": "webpack",
+    "deploy": "serverless deploy",
     "test": "tsc -p tsconfig.test.json && node --test .test-build/test/unit/*.js"
   },
   "engines": {
@@ -38,6 +39,7 @@
     "@types/jsonwebtoken": "^9.0.3",
     "@types/log": "^6.3.1",
     "@types/node": "^20.8.3",
+    "serverless": "3.38.0",
     "serverless-plugin-select": "2.0.0-rc.1",
     "serverless-webpack": "^5.13.0",
     "ts-loader": "^9.5.0",
