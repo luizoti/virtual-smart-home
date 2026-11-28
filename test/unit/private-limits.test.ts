@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { applyPrivatePlan, Plan, PlanName } from '../../Plan'
 import {
+  CACHE_KEY_ATTRIBUTE,
+  CACHE_TABLE_NAME,
+  CACHE_TTL_SECONDS,
   IS_PRIVATE,
   LATEST_CLIENT_VERSION,
   PRIVATE_DEVICE_LIMIT,
@@ -35,6 +38,12 @@ test('TTL privado cobre 10 anos e renova abaixo de 3000 dias', () => {
   assert.equal(TOKEN_TTL_DAYS, 3650)
   assert.equal(TOKEN_TTL_RENEW_BELOW_DAYS, 3000)
   assert.ok(TOKEN_TTL_RENEW_BELOW_DAYS < TOKEN_TTL_DAYS)
+})
+
+test('cache de ReportState usa DynamoDB sem Momento', () => {
+  assert.equal(CACHE_TABLE_NAME, 'vsh-dynamodb')
+  assert.equal(CACHE_KEY_ATTRIBUTE, 'vsh-part')
+  assert.equal(CACHE_TTL_SECONDS, 3600)
 })
 
 test('versão do fork é aceita sem liberar clients antigos', () => {
