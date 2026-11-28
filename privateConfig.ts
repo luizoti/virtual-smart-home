@@ -13,6 +13,11 @@ export const TOKEN_TTL_RENEW_BELOW_DAYS = 3000
 export const MIN_ALLOWED_CLIENT_VERSION = '2.13.1'
 export const LATEST_CLIENT_VERSION = '4.5.1'
 
+// Cache de propriedades para ReportState, implementado em DynamoDB no fork privado.
+export const CACHE_TABLE_NAME = 'vsh-dynamodb'
+export const CACHE_KEY_ATTRIBUTE = 'vsh-part'
+export const CACHE_TTL_SECONDS = 3600
+
 // Aceita builds privadas com sufixo (ex.: 4.5.1-private.1) sem alterar o mínimo real.
 export function normalizeClientVersion(clientVersion: string): string {
   return (clientVersion || '').split('-')[0]

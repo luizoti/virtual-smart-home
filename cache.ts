@@ -1,52 +1,37 @@
+import type { Property } from './handlers/updateState'
+import { docClient } from './db'
 import {
-  CacheClient,
-  CacheGet,
-  Configurations,
-  CredentialProvider,
-} from '@gomomento/sdk'
-import { Property } from './handlers/updateState'
-import { isProd } from './helper'
+  CACHE_KEY_ATTRIBUTE,
+  CACHE_TABLE_NAME,
+  CACHE_TTL_SECONDS,
+} from './privateConfig'
 import log = require('log')
 
-let client: CacheClient
-
-async function getMomentoClient() {
-  if (client) {
-    return client
-  }
-
-  client = await CacheClient.create({
-    configuration: Configurations.Lambda.latest(),
-    credentialProvider: CredentialProvider.fromEnvironmentVariable({
-      environmentVariableName: 'MOMENTO_TOKEN',
-    }),
-    defaultTtlSeconds: 3600,
-  })
-
-  return client
+function makeCacheKey(thingId: string, endpointId: string): string {
+  return `${thingId}.${endpointId}`
 }
 
 export async function writeDevicePropsToCache(
   thingId: string,
   endpointId: string,
-  properties: any[]
-) {
-  const momento = await getMomentoClient()
-
-  const cacheName = getCacheName()
-  const cacheKey = `${thingId}.${endpointId}`
-  const cacheValue = JSON.stringify(properties)
+  properties: Property[]
+): Promise<void> {
+  const cacheKey = makeCacheKey(thingId, endpointId)
 
   try {
-    log.debug('attempting to cache %s:%s: %s', cacheName, cacheKey, cacheValue)
-    await momento.set(cacheName, cacheKey, cacheValue)
+    await docClient
+      .put({
+        TableName: CACHE_TABLE_NAME,
+        Item: {
+          [CACHE_KEY_ATTRIBUTE]: cacheKey,
+          properties: JSON.stringify(properties),
+          deleteAtUnixTime:
+            Math.floor(Date.now() / 1000) + CACHE_TTL_SECONDS,
+        },
+      })
+      .promise()
   } catch (err) {
-    log.warn(
-      'caching %s:%s failed with error: %s',
-      cacheName,
-      cacheKey,
-      err.message
-    )
+    log.warn('caching %s failed with error: %s', cacheKey, err.message)
   }
 }
 
@@ -54,53 +39,37 @@ export async function readDevicePropsFromCache(
   thingId: string,
   endpointId: string
 ): Promise<Property[]> {
-  const momento = await getMomentoClient()
+  const cacheKey = makeCacheKey(thingId, endpointId)
 
-  const cacheName = getCacheName()
-  const cacheKey = `${thingId}.${endpointId}`
+  const result = await docClient
+    .get({
+      TableName: CACHE_TABLE_NAME,
+      Key: { [CACHE_KEY_ATTRIBUTE]: cacheKey },
+    })
+    .promise()
 
-  const cacheResp = await momento.get(cacheName, cacheKey)
-
-  if (cacheResp instanceof CacheGet.Hit) {
-    return JSON.parse(cacheResp.valueString())
-  } else if (cacheResp instanceof CacheGet.Miss) {
-    log.debug('cache miss for %s:%s!', cacheName, cacheKey)
+  if (!result.Item) {
+    log.debug('cache miss for %s!', cacheKey)
     throw new Error('cache miss')
-  } else if (cacheResp instanceof CacheGet.Error) {
-    log.warn(
-      'reading cache %s:%s failed with error: %s',
-      cacheName,
-      cacheKey,
-      `${cacheResp.errorCode()}: ${cacheResp.toString()}`
-    )
-    throw new Error('cache error')
-  } else {
-    throw new Error('unexpected cache error')
   }
+
+  return JSON.parse(result.Item.properties)
 }
 
 export async function deleteDevicePropsFromCache(
   thingId: string,
   endpointId: string
-) {
-  const momento = await getMomentoClient()
-
-  const cacheName = getCacheName()
-  const cacheKey = `${thingId}.${endpointId}`
+): Promise<void> {
+  const cacheKey = makeCacheKey(thingId, endpointId)
 
   try {
-    log.debug('clearing cache %s:%s!', cacheName, cacheKey)
-    await momento.delete(cacheName, cacheKey)
+    await docClient
+      .delete({
+        TableName: CACHE_TABLE_NAME,
+        Key: { [CACHE_KEY_ATTRIBUTE]: cacheKey },
+      })
+      .promise()
   } catch (err) {
-    log.warn(
-      'clearing cache %s:%s failed with error: %s',
-      cacheName,
-      cacheKey,
-      err.message
-    )
+    log.warn('clearing cache %s failed with error: %s', cacheKey, err.message)
   }
-}
-
-function getCacheName() {
-  return `vsh_${isProd() ? 'prod' : 'sandbox'}.state_report_props`
 }
