@@ -4,7 +4,7 @@ export const IS_PRIVATE = true
 
 // Valor simbólico: teto grande o suficiente para uso residencial, não uma garantia
 // de "ilimitado" da plataforma Alexa/AWS.
-export const PRIVATE_DEVICE_LIMIT = 10000
+export const PRIVATE_DEVICE_LIMIT = 100
 
 // 10 anos de retenção do registro TOKEN; a renovação ocorre só depois de ~650 dias.
 export const TOKEN_TTL_DAYS = 3650

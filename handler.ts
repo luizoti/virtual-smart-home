@@ -187,7 +187,7 @@ export const skill = async function (event, context) {
     return response
   }
 
-  log.info('REQUEST STUB: %j', minifyDirectiveEvent(event))
+  log.debug('REQUEST STUB: %j', minifyDirectiveEvent(event))
   log.debug('REQ: %j', event)
 
   const directive: string = event.directive.header.name
@@ -217,7 +217,7 @@ export const skill = async function (event, context) {
 }
 
 export const backchannel = async function (event, context) {
-  log.info('REQUEST STUB: %j', minifyBackchannelEvent(event))
+  log.debug('REQUEST STUB: %j', minifyBackchannelEvent(event))
   log.debug('REQ: %j', event)
 
   let result
