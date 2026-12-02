@@ -79,19 +79,6 @@ functions:
     timeout: 30
     memorySize: 265
 
-  cleanup:
-    regions:
-      - ${self:provider.environment.VSH_IOT_REGION}
-    handler: cleanup.cleanup
-    timeout: 300
-    memorySize: 350
-    maximumRetryAttempts: 0
-    environment:
-      VSH_IOT_POLICY:
-        Ref: 'vshClientPolicy2'
-    events:
-      - schedule: cron(0 3 * * ? *)
-
   backendApi:
     regions:
       - ${self:provider.environment.VSH_IOT_REGION}
