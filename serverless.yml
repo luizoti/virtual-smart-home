@@ -92,16 +92,6 @@ functions:
     events:
       - schedule: cron(0 3 * * ? *)
 
-  metrics:
-    regions:
-      - ${self:provider.environment.VSH_IOT_REGION}
-    handler: metrics.metrics
-    timeout: 15
-    memorySize: 200
-    maximumRetryAttempts: 0
-    events:
-      - schedule: cron(0/15 * * * ? *)
-
   backendApi:
     regions:
       - ${self:provider.environment.VSH_IOT_REGION}
